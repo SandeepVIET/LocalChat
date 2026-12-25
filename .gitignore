@@ -1,0 +1,7 @@
+node_modules/
+server/.env
+server/data/
+client/dist/
+client/.angular/
+server/public/download/*.apk
+client/LocalChat.apk

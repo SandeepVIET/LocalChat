@@ -1,0 +1,9 @@
+{
+  "name": "localchat",
+  "private": true,
+  "scripts": {
+    "setup": "npm --prefix server install && npm --prefix client install",
+    "start": "npm --prefix server start",
+    "build": "npm --prefix client run build"
+  }
+}

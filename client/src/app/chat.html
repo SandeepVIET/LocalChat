@@ -1,0 +1,259 @@
+<div class="app" [class.show-chat]="store.activeId()">
+  <!-- ================= SIDEBAR ================= -->
+  <aside class="sidebar">
+    @switch (panel()) {
+      @case ('chats') {
+        <header class="side-head">
+          <button class="avatar sm" [style.background]="color(store.me()?.id || 0)" (click)="openProfile()" title="Profile">
+            {{ initials(store.me()) }}
+          </button>
+          <span class="side-title">LocalChat</span>
+          <div class="head-actions">
+            <button class="icon-btn" title="Naya chat" (click)="panel.set('contacts')">
+              <svg viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14l4-4h12a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm-6 9h-2v-2H9V8h2V6h2v2h2v2h-2v2z"/></svg>
+            </button>
+            <button class="icon-btn" title="Logout" (click)="logout.emit()">
+              <svg viewBox="0 0 24 24"><path d="M10 17l1.4-1.4L8.8 13H20v-2H8.8l2.6-2.6L10 7l-5 5 5 5zM4 5h8V3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8v-2H4V5z"/></svg>
+            </button>
+          </div>
+        </header>
+        <div class="search">
+          <svg viewBox="0 0 24 24"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg>
+          <input placeholder="Search ya naya chat shuru karein" [value]="search()" (input)="search.set($any($event.target).value)" />
+        </div>
+        @if (!store.connected()) { <div class="conn-warn">Server se reconnect ho raha hai…</div> }
+        <div class="list">
+          @if (chatCandidate(); as p) {
+            <div class="row add-row" (click)="openAdd(p)">
+              <div class="avatar add-avatar"><svg viewBox="0 0 24 24"><path d="M15 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4z"/></svg></div>
+              <div class="row-body">
+                <div class="row-top"><span class="row-name">{{ p }}</span></div>
+                <div class="row-bottom"><span class="row-preview add-text">Contact add karein aur chat shuru karein</span></div>
+              </div>
+            </div>
+          }
+          @for (c of filteredConvs(); track c.id) {
+            <div class="row" [class.active]="c.id === store.activeId()" (click)="openConv(c)">
+              <div class="avatar" [style.background]="color(c.other.id)">
+                {{ initials(c.other) }}
+                @if (c.other.online) { <span class="dot"></span> }
+              </div>
+              <div class="row-body">
+                <div class="row-top">
+                  <span class="row-name">{{ displayName(c.other) }}</span>
+                  <span class="row-time" [class.unread-time]="c.unread">{{ c.lastMessage ? listTime(c.updatedAt) : '' }}</span>
+                </div>
+                <div class="row-bottom">
+                  <span class="row-preview" [class.typing]="store.typing().has(c.id)">
+                    @if (c.lastMessage && mine(c.lastMessage) && !store.typing().has(c.id)) {
+                      <span class="tick" [class.read]="c.lastMessage.readAt">{{ c.lastMessage.deliveredAt || c.lastMessage.readAt ? '✓✓' : '✓' }}</span>
+                    }
+                    {{ preview(c) }}
+                  </span>
+                  @if (c.unread) { <span class="badge">{{ c.unread }}</span> }
+                </div>
+              </div>
+            </div>
+          } @empty {
+            @if (search().trim()) {
+              @if (!chatCandidate()) {
+                <div class="empty-list"><p>"{{ search() }}" se koi chat nahi mili.<br />Pura mobile number likhenge to use add kar sakte hain.</p></div>
+              }
+            } @else {
+              <div class="empty-list">
+                <p>Abhi koi chat nahi hai.</p>
+                <button class="btn-primary small" (click)="panel.set('contacts')">Contacts dekhein</button>
+              </div>
+            }
+          }
+        </div>
+      }
+
+      @case ('contacts') {
+        <header class="side-head tall">
+          <button class="icon-btn" (click)="panel.set('chats')"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2z"/></svg></button>
+          <span class="side-title">Naya chat</span>
+        </header>
+        @if (addForm()) {
+          <form class="add-form" (ngSubmit)="saveContact()">
+            <div class="add-title">Naya contact</div>
+            <label>Mobile number</label>
+            <input name="ap" [(ngModel)]="addPhone" inputmode="tel" placeholder="98765 43210" autofocus />
+            <label>Naam (optional)</label>
+            <input name="an" [(ngModel)]="addName" maxlength="50" placeholder="Jaise: Amit Office" />
+            <div class="add-actions">
+              <button type="button" class="btn-plain" (click)="addForm.set(false)">Cancel</button>
+              <button class="btn-primary small" [disabled]="!addPhone.trim() || adding()">{{ adding() ? 'Add ho raha hai…' : 'Add karein & chat' }}</button>
+            </div>
+            @if (error()) { <div class="error">{{ error() }}</div> }
+          </form>
+        } @else {
+          <div class="row add-row" (click)="openAdd(contactCandidate() || '')">
+            <div class="avatar add-avatar"><svg viewBox="0 0 24 24"><path d="M15 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4z"/></svg></div>
+            <div class="row-body"><div class="row-top"><span class="row-name">Naya contact add karein</span></div></div>
+          </div>
+        }
+        <div class="search">
+          <svg viewBox="0 0 24 24"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg>
+          <input placeholder="Naam ya mobile number search karein" [value]="contactSearch()" (input)="contactSearch.set($any($event.target).value)" />
+        </div>
+        <div class="section-label">Contacts ({{ store.contacts().length }})</div>
+        <div class="list">
+          @if (contactCandidate(); as p) {
+            @if (!addForm()) {
+              <div class="row add-row" (click)="openAdd(p)">
+                <div class="avatar add-avatar"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg></div>
+                <div class="row-body">
+                  <div class="row-top"><span class="row-name">{{ p }}</span></div>
+                  <div class="row-bottom"><span class="row-preview add-text">Ye number contacts me nahi hai — add karein</span></div>
+                </div>
+              </div>
+            }
+          }
+          @for (u of filteredContacts(); track u.id) {
+            <div class="row" (click)="chatWith(u)">
+              <div class="avatar" [style.background]="color(u.id)">
+                {{ initials(u) }}
+                @if (u.online) { <span class="dot"></span> }
+              </div>
+              <div class="row-body">
+                <div class="row-top"><span class="row-name">{{ displayName(u) }}</span></div>
+                <div class="row-bottom">
+                  @if (u.registered === false) {
+                    <span class="row-preview">{{ u.phone }} · <span class="invite-tag">Invite karein</span></span>
+                  } @else {
+                    <span class="row-preview">{{ u.savedName ? u.phone + ' · ' : '' }}{{ u.about || u.phone }}</span>
+                  }
+                </div>
+              </div>
+            </div>
+          } @empty {
+            @if (!contactCandidate()) {
+              <div class="empty-list"><p>
+                @if (contactSearch().trim()) { Koi contact nahi mila. Pura mobile number likhenge to add ka option aayega. }
+                @else { Abhi koi contact nahi hai. Upar "Naya contact add karein" se number jodein. }
+              </p></div>
+            }
+          }
+        </div>
+      }
+
+      @case ('profile') {
+        <header class="side-head tall">
+          <button class="icon-btn" (click)="panel.set('chats')"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2z"/></svg></button>
+          <span class="side-title">Profile</span>
+        </header>
+        <form class="profile" (ngSubmit)="saveProfile()">
+          <div class="avatar xl" [style.background]="color(store.me()?.id || 0)">{{ initials(store.me()) }}</div>
+          <label>Naam</label>
+          <input name="pn" [(ngModel)]="profileName" maxlength="50" />
+          <label>About</label>
+          <input name="pa" [(ngModel)]="profileAbout" maxlength="140" />
+          <label>Mobile</label>
+          <div class="readonly">{{ store.me()?.phone }}</div>
+          <button class="btn-primary">Save</button>
+        </form>
+      }
+    }
+  </aside>
+
+  <!-- ================= CHAT PANE ================= -->
+  <main class="pane">
+    @if (store.active(); as c) {
+      <header class="chat-head">
+        <button class="icon-btn back" (click)="back()"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2z"/></svg></button>
+        <div class="avatar sm" [style.background]="color(c.other.id)">{{ initials(c.other) }}</div>
+        <div class="chat-head-text">
+          <div class="chat-name">{{ displayName(c.other) }}</div>
+          <div class="chat-status" [class.typing]="store.typing().has(c.id)">{{ status(c) || c.other.phone }}</div>
+        </div>
+      </header>
+
+      <div class="messages" #scroller (scroll)="onScroll()">
+        <div class="enc-note">
+          🔒 Messages and files are encrypted{{ store.savesLocally ? ' and saved on this device' : '' }}.
+          @if (ttlLabel(); as t) { ⏱ They disappear {{ t }} after being sent. }
+        </div>
+        @if (c.other.registered === false) {
+          <div class="invite-card">
+            <p><b>{{ displayName(c.other) }}</b> abhi LocalChat par nahi hain. Aap message bhej sakte hain — jab wo is number se login karenge, unhe mil jayenge.</p>
+            <button class="btn-primary small" (click)="copyInvite()">{{ inviteCopied() ? 'Copy ho gaya ✓' : 'Invite link copy karein' }}</button>
+          </div>
+        }
+        @for (it of items(); track it.key) {
+          @if (it.kind === 'day') {
+            <div class="day"><span>{{ it.label }}</span></div>
+          } @else {
+            <div class="msg-line" [class.out]="mine(it.m)" [class.first]="it.first">
+              <div class="bubble" [class.has-media]="it.m.file && isImage(it.m.file)">
+                @if (it.m.file; as f) {
+                  @if (isImage(f)) {
+                    @switch (img(it.m)) {
+                      @case ('') { <div class="media loading">Loading…</div> }
+                      @case ('missing') { <div class="media loading">Image no longer available</div> }
+                      @default { <img class="media" [src]="img(it.m)" [alt]="f.name" (click)="viewer.set(img(it.m))" /> }
+                    }
+                  } @else {
+                    <div class="doc" (click)="download(it.m)" title="Download">
+                      <span class="doc-ext">{{ ext(f.name) }}</span>
+                      <div class="doc-info">
+                        <div class="doc-name">{{ f.name }}</div>
+                        <div class="doc-size">{{ size(f.size) }}</div>
+                      </div>
+                      <svg viewBox="0 0 24 24" class="dl"><path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/></svg>
+                    </div>
+                  }
+                }
+                @if (it.m.text) { <span class="text">{{ it.m.text }}</span> }
+                <span class="meta">
+                  {{ time(it.m.createdAt) }}
+                  @if (mine(it.m)) {
+                    <span class="tick" [class.read]="it.m.readAt">{{ it.m.deliveredAt || it.m.readAt ? '✓✓' : '✓' }}</span>
+                  }
+                </span>
+              </div>
+            </div>
+          }
+        }
+      </div>
+
+      @if (error()) { <div class="toast">{{ error() }}</div> }
+
+      @if (showEmoji()) {
+        <div class="emoji-panel">
+          @for (e of emojis; track e) { <button type="button" (click)="addEmoji(e)">{{ e }}</button> }
+        </div>
+      }
+
+      <footer class="composer">
+        <button class="icon-btn" title="Emoji" (click)="showEmoji.set(!showEmoji())">
+          <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm-3.5-9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm7 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM12 17.5c2.3 0 4.3-1.5 5-3.5H7c.7 2 2.7 3.5 5 3.5z"/></svg>
+        </button>
+        <button class="icon-btn" title="File / photo share karein" (click)="pickFile()">
+          <svg viewBox="0 0 24 24"><path d="M16.5 6v11.5a4 4 0 0 1-8 0V5a2.5 2.5 0 0 1 5 0v10.5a1 1 0 0 1-2 0V6H10v9.5a2.5 2.5 0 0 0 5 0V5a4 4 0 0 0-8 0v12.5a5.5 5.5 0 0 0 11 0V6h-1.5z"/></svg>
+        </button>
+        <input type="file" #fileInput hidden (change)="onFile($event)" />
+        <textarea rows="1" [(ngModel)]="draft" (keydown)="onKey($event)" (input)="onDraftInput()" placeholder="Message likhein"></textarea>
+        <button class="send-btn" [disabled]="sending() || !draft.trim()" (click)="send()" title="Send">
+          <svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
+        </button>
+      </footer>
+    } @else {
+      <div class="welcome">
+        <div class="welcome-icon">
+          <svg viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2zm3 5v2h10V9H7zm0 4v2h7v-2H7z"/></svg>
+        </div>
+        <h2>LocalChat</h2>
+        <p>Left side se koi chat chunein, ya <a (click)="panel.set('contacts')">naya chat</a> shuru karein.<br />
+          Jo bhi mobile number se login hai, unke saath message aur files share kar sakte hain.</p>
+        <p class="lock">🔒 AES-256 encrypted · no database
+          @if (ttlLabel(); as t) { · chats clear {{ t }} after sending }
+        </p>
+      </div>
+    }
+  </main>
+
+  @if (viewer(); as v) {
+    <div class="viewer" (click)="viewer.set(null)"><img [src]="v" alt="" /></div>
+  }
+</div>

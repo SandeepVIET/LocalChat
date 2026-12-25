@@ -1,0 +1,68 @@
+# Builds the LocalChat Android app (APK) in the cloud — nothing needs to be installed on your PC.
+# Runs on every push to main, or by hand: GitHub repo -> Actions -> "Build Android APK" -> Run workflow.
+# Result: download it from the repo's Releases page ("LocalChat APK (latest)") or from the run's Artifacts.
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write # to publish the APK as a release
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web app
+        run: npx ng build
+
+      - name: Copy web app into the Android project
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: client/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../LocalChat.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LocalChat-apk
+          path: client/LocalChat.apk
+
+      - name: Publish APK on the Releases page
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: LocalChat APK (latest)
+          body: Install LocalChat.apk on your Android phone (allow "install unknown apps" when asked).
+          files: client/LocalChat.apk
+          make_latest: true
